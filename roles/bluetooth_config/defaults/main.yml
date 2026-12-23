@@ -1,0 +1,19 @@
+---
+# Realtek RTL8761CU USB bluetooth adapter (ASUS USB-BT500 class, USB id 0b05:1bef)
+bluetooth_usb_id: "0b05:1bef"
+bluetooth_firmware_dir: /usr/lib/firmware/rtl_bt
+
+# git.kernel.org answers 403 to some clients (it does from the BC250), so use the official
+# kernel-firmware mirror on GitLab; same files, same checksums.
+bluetooth_firmware_base_url: https://gitlab.com/kernel-firmware/linux-firmware/-/raw/main/rtl_bt
+
+# Both files are required: without the config file the kernel fails with
+# "download fw command failed (-22)" and the adapter never comes up.
+# Checksums protect files installed as root; update them if upstream publishes new ones.
+bluetooth_firmware_files:
+  - name: rtl8761cu_fw.bin
+    checksum: sha256:525bfa5ab9a3ed74b788f9ac494467c522a436c1bc5290ebcb05c7f920533c09
+  - name: rtl8761cu_config.bin
+    checksum: sha256:3142c2732470e4edcdb68edf58cc505b581e38d56b3ec09c64eddcb1d5099507
+
+bluetooth_reboot_timeout: 600

@@ -24,6 +24,7 @@ roles/
   ssh_config/            Deploys the SSH public key for the deck user
   readonly_mode/         Queries, enables and disables SteamOS read-only mode
   mounts_config/         Mounts the NAS CIFS shares (fstab)
+  bluetooth_config/      Installs the Realtek bluetooth adapter firmware (reboots only when it changes)
   flatpak_permissions/   Lets the emulator flatpaks access the PS2/PS3 game paths
   savegames_config/      Syncs saves and emulator files with the NAS
 ```
@@ -41,6 +42,7 @@ roles/
   | `Media3/PS3` | `/home/deck/roms/ps3` |
 
   It uses CIFS with vault-encrypted credentials, stored in `/home/deck/.nas-credentials`. The `nofail` and `x-systemd.automount` options keep the console from hanging at boot when the NAS is off.
+- **bluetooth_config**: installs the firmware for the Realtek RTL8761CU USB bluetooth adapter (`0b05:1bef`) and enables `bluetooth.service`. It does nothing if the adapter isn't plugged in, only downloads the firmware if it's missing, and reboots the console only when it has just installed it. The firmware lives under `/usr`, which SteamOS replaces on updates, so after an update re-run the playbook (it will reboot once again).
 - **flatpak_permissions**: grants each emulator flatpak access to its game folder (PCSX2 → `/home/deck/roms/ps2`, RPCS3 → `/home/deck/roms/ps3`) using per-user `flatpak override`s. They are stored in `~/.local/share/flatpak/overrides`, so they survive SteamOS updates and the role doesn't need to touch the read-only root.
 - **savegames_config**: keeps the following folders in sync with the NAS. In each one the newest file always wins.
 

@@ -1,0 +1,73 @@
+---
+- name: look for the bluetooth adapter
+  ansible.builtin.command: lsusb
+  register: bluetooth_lsusb
+  changed_when: false
+  check_mode: false
+
+- name: skip bluetooth setup when the adapter is not connected
+  ansible.builtin.debug:
+    msg: "Bluetooth adapter {{ bluetooth_usb_id }} not detected on {{ inventory_hostname }}, skipping."
+  when: bluetooth_usb_id not in bluetooth_lsusb.stdout
+
+- name: install the bluetooth adapter firmware
+  when: bluetooth_usb_id in bluetooth_lsusb.stdout
+  block:
+    - name: check that the btusb module is available
+      ansible.builtin.command: modinfo btusb
+      changed_when: false
+      check_mode: false
+
+    - name: make the filesystem writable
+      ansible.builtin.include_role:
+        name: readonly_mode
+        tasks_from: disable
+
+    - name: create firmware directory
+      ansible.builtin.file:
+        path: "{{ bluetooth_firmware_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+
+    # force: false -> only downloads when a file is missing, so re-runs change nothing
+    - name: download adapter firmware and config
+      ansible.builtin.get_url:
+        url: "{{ bluetooth_firmware_base_url }}/{{ item.name }}"
+        dest: "{{ bluetooth_firmware_dir }}/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "0644"
+        force: false
+        checksum: "{{ item.checksum }}"
+      loop: "{{ bluetooth_firmware_files }}"
+      loop_control:
+        label: "{{ item.name }}"
+      become: true
+      register: bluetooth_firmware
+
+    - name: enable and start bluetooth service
+      ansible.builtin.systemd:
+        name: bluetooth.service
+        enabled: true
+        state: started
+      become: true
+
+  always:
+    - name: restore readonly mode
+      ansible.builtin.include_role:
+        name: readonly_mode
+        tasks_from: enable
+
+# The driver only picks the firmware up when the adapter is probed, so reboot
+# (once) when the firmware has just been installed.
+- name: reboot to load the new firmware
+  ansible.builtin.reboot:
+    msg: "Rebooting to load the bluetooth adapter firmware"
+    reboot_timeout: "{{ bluetooth_reboot_timeout }}"
+  become: true
+  when:
+    - bluetooth_firmware is defined
+    - bluetooth_firmware is changed

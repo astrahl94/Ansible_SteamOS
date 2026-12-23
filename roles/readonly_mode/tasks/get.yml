@@ -4,6 +4,7 @@
   ansible.builtin.command: steamos-readonly status
   register: readonly_mode_status
   changed_when: false
+  check_mode: false
   # `status` exits non-zero when the mode is "disabled", so judge by the output
   failed_when: readonly_mode_status.stdout | trim not in ["enabled", "disabled"]
   become: true

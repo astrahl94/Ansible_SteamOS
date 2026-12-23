@@ -13,6 +13,9 @@
         - name: Configure mountpoints
           ansible.builtin.include_role:
             name: mounts_config
+        - name: Configure bluetooth adapter
+          ansible.builtin.include_role:
+            name: bluetooth_config
         - name: Configure flatpak permissions
           ansible.builtin.include_role:
             name: flatpak_permissions
