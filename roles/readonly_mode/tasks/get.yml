@@ -1,0 +1,13 @@
+---
+# Sets the fact `steamos_readonly` to "enabled" or "disabled".
+- name: query steamos-readonly status
+  ansible.builtin.command: steamos-readonly status
+  register: readonly_mode_status
+  changed_when: false
+  # `status` exits non-zero when the mode is "disabled", so judge by the output
+  failed_when: readonly_mode_status.stdout | trim not in ["enabled", "disabled"]
+  become: true
+
+- name: store readonly mode in a fact
+  ansible.builtin.set_fact:
+    steamos_readonly: "{{ readonly_mode_status.stdout | trim }}"

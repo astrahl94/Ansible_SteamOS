@@ -1,0 +1,64 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Two-way sync between this console and the NAS: the newest copy of each file wins.
+# Files that get replaced are kept as backups (NAS: <dir>/.backups, local: state dir).
+set -euo pipefail
+
+# Usage: sync-ps2-memcards.sh [name ...]   (no names = sync everything)
+ONLY=("$@")
+selected() {
+  [ -z "${ONLY[*]:-}" ] && return 0
+  local n; for n in "${ONLY[@]}"; do [ "$n" = "$1" ] && return 0; done
+  return 1
+}
+
+STATE="{{ savegames_state_dir }}"
+KEEP_DAYS={{ savegames_backup_days }}
+STAMP="$(date +%F)"
+SUFFIX=".$(date +%H%M%S)"
+
+# Clocks decide which copy is newer: skip if this console's clock is not NTP-synced
+[ "$(timedatectl show -p NTPSynchronized --value)" = "yes" ] || { echo "clock not synchronized, skipping"; exit 0; }
+
+mkdir -p "$STATE"
+
+# Never run two syncs at once (timer vs. shutdown)
+exec 9>"$STATE/lock"
+flock -w 120 9 || { echo "another sync is running, giving up"; exit 0; }
+COMMON=(-rt --modify-window=2 --no-perms --no-owner --no-group --exclude=.backups --backup "--suffix=$SUFFIX")
+
+sync_dir() {
+  local name="$1" mount="$2" local_dir="$3/" nas_dir="$4/"
+  shift 4
+  selected "$name" || return 0
+  local extra=()
+  for pat in "$@"; do extra+=("--exclude=$pat"); done
+
+  # Only sync if the NAS share is really mounted (never write into the empty mountpoint dir)
+  ls "$mount" >/dev/null 2>&1 || true   # triggers the systemd automount
+  mountpoint -q "$mount" || { echo "$mount not mounted, skipping $name"; return 0; }
+  local marker="$STATE/$name.seeded"
+  mkdir -p "$local_dir" "$nas_dir"
+
+  # First run on this console: the NAS is the source of truth. Overwrite local files with
+  # the NAS ones (a fresh emulator install creates blank files that look "newer").
+  if [ ! -e "$marker" ]; then
+    if [ -n "$(find "$nas_dir" -mindepth 1 -not -path '*/.backups*' -print -quit)" ]; then
+      rsync "${COMMON[@]}" "${extra[@]}" "--backup-dir=$STATE/seed-backup/$name/$STAMP" "$nas_dir" "$local_dir"
+    fi
+    touch "$marker"
+  fi
+
+  # local -> NAS (only files newer than the NAS copy), replaced NAS files are backed up
+  rsync "${COMMON[@]}" "${extra[@]}" -u "--backup-dir=${nas_dir}.backups/$STAMP" "$local_dir" "$nas_dir"
+  # NAS -> local (only files newer than the local copy)
+  rsync "${COMMON[@]}" "${extra[@]}" -u "--backup-dir=$STATE/backups/$name/$STAMP" "$nas_dir" "$local_dir"
+
+  # Prune old backups
+  find "${nas_dir}.backups" "$STATE/backups/$name" "$STATE/seed-backup/$name" \
+    -mindepth 1 -maxdepth 1 -type d -mtime "+$KEEP_DAYS" -exec rm -rf {} + 2>/dev/null || true
+}
+
+{% for d in savegames_sync_dirs %}
+sync_dir {{ d.name | quote }} {{ d.mount | quote }} {{ d.local | quote }} {{ d.nas | quote }} {{ d.exclude | default([]) | map('quote') | join(' ') }}
+{% endfor %}

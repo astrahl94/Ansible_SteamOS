@@ -1,0 +1,26 @@
+---
+- name: Test SteamOS connectivity
+  hosts: steamos
+  gather_facts: true
+  remote_user: deck
+  force_handlers: true
+  tasks:
+    - name: Configure the console
+      block:
+        - name: Configure ssh
+          ansible.builtin.include_role:
+            name: ssh_config
+        - name: Configure mountpoints
+          ansible.builtin.include_role:
+            name: mounts_config
+        - name: Configure flatpak permissions
+          ansible.builtin.include_role:
+            name: flatpak_permissions
+        - name: Configure savegames sync
+          ansible.builtin.include_role:
+            name: savegames_config
+      always:
+        - name: Always leave the filesystem in readonly mode
+          ansible.builtin.include_role:
+            name: readonly_mode
+            tasks_from: enable

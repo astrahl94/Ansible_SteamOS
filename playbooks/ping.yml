@@ -1,0 +1,8 @@
+---
+- name: Test SteamOS connectivity
+  hosts: steamos
+  gather_facts: false
+
+  tasks:
+    - name: Check Ansible connectivity
+      ansible.builtin.ping:

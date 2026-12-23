@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Sync PCSX2 memory cards with the NAS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ savegames_user }}
+ExecStart={{ savegames_sync_script }}

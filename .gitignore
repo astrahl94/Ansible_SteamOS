@@ -1,0 +1,6 @@
+.venv
+.ansible
+.vault*
+.pass*
+.test
+logs/*

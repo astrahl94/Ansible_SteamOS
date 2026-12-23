@@ -1,0 +1,36 @@
+---
+savegames_user: deck
+savegames_interval: 10min
+
+# Directories kept in sync between the console and the NAS (newest file wins).
+# NAS paths live on the Media3/PS2 share mounted by mounts_config.
+pcsx2_local_base: /home/deck/.var/app/net.pcsx2.PCSX2/config/PCSX2
+pcsx2_nas_base: /home/deck/roms/ps2
+rpcs3_local_base: /home/deck/.var/app/net.rpcs3.RPCS3/config/rpcs3
+rpcs3_nas_base: /home/deck/roms/ps3
+# `mount` is the NAS mountpoint that must be mounted for that entry to be synced
+# `exclude` (optional) is a list of rsync exclude patterns
+savegames_sync_dirs:
+  - { name: memcards, mount: "{{ pcsx2_nas_base }}", local: "{{ pcsx2_local_base }}/memcards", nas: "{{ pcsx2_nas_base }}/memorycards" }
+  - { name: bios, mount: "{{ pcsx2_nas_base }}", local: "{{ pcsx2_local_base }}/bios", nas: "{{ pcsx2_nas_base }}/bios" }
+  - { name: ps3-savedata, mount: "{{ rpcs3_nas_base }}", local: "{{ rpcs3_local_base }}/dev_hdd0/home/00000001/savedata", nas: "{{ rpcs3_nas_base }}/savedata" }
+  # Installed game data: updates, DLC and PSN content (dev_hdd0/game) plus their licenses (exdata)
+  - name: ps3-game
+    mount: "{{ rpcs3_nas_base }}"
+    local: "{{ rpcs3_local_base }}/dev_hdd0/game"
+    nas: "{{ rpcs3_nas_base }}/rpcs3/game"
+    exclude: ["＄locks", "$locks"]
+  - { name: ps3-exdata, mount: "{{ rpcs3_nas_base }}", local: "{{ rpcs3_local_base }}/dev_hdd0/home/00000001/exdata", nas: "{{ rpcs3_nas_base }}/rpcs3/exdata" }
+
+# Entries (by name) synced when the console shuts down
+savegames_shutdown_dirs:
+  - memcards
+  - ps3-savedata
+
+# Replaced/overwritten files are kept for this many days
+savegames_backup_days: 30
+
+savegames_sync_script: /home/deck/.local/bin/sync-ps2-memcards.sh
+savegames_state_dir: /home/deck/.local/state/sync-ps2
+savegames_unit_name: sync-ps2-memcards
+savegames_shutdown_unit_name: sync-ps2-memcards-shutdown

@@ -1,0 +1,5 @@
+---
+# Default entry point: only query the current mode.
+# Use tasks_from: get | enable | disable from other roles.
+- name: get readonly mode
+  ansible.builtin.include_tasks: get.yml

@@ -1,0 +1,15 @@
+---
+# Makes the root filesystem readonly (no-op if it already is).
+- name: get readonly mode
+  ansible.builtin.include_tasks: get.yml
+
+- name: enable readonly mode
+  ansible.builtin.command: steamos-readonly enable
+  when: steamos_readonly == "disabled"
+  # Transient state, not configuration: it is undone within the same run
+  changed_when: false
+  become: true
+
+- name: update readonly mode fact
+  ansible.builtin.set_fact:
+    steamos_readonly: enabled

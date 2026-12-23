@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Sync PCSX2 memory cards every {{ savegames_interval }}
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec={{ savegames_interval }}
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

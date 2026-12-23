@@ -1,0 +1,25 @@
+---
+- name: Validate SSH public key variable
+  ansible.builtin.assert:
+    that:
+      - ssh_access_public_key | length > 0
+      - ssh_access_public_key.startswith('ssh-') or ssh_access_public_key.startswith('ecdsa-')
+    fail_msg: "A valid SSH public key must be provided."
+
+- name: Ensure SSH directory exists
+  ansible.builtin.file:
+    path: "/home/{{ ssh_access_user }}/.ssh"
+    state: directory
+    owner: "{{ ssh_access_user }}"
+    group: "{{ ssh_access_user }}"
+    mode: "{{ ssh_access_directory_mode }}"
+  become: true
+
+- name: Deploy SSH public key
+  ansible.posix.authorized_key:
+    user: "{{ ssh_access_user }}"
+    key: "{{ ssh_access_public_key }}"
+    state: present
+    manage_dir: false
+    exclusive: false
+  become: true

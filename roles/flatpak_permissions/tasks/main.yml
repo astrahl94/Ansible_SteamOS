@@ -1,0 +1,21 @@
+---
+- name: allow flatpak apps to access their game paths
+  ansible.builtin.shell: |
+    set -eu
+    flatpak info "$APP" >/dev/null 2>&1 || { echo "flatpak app $APP is not installed" >&2; exit 1; }
+    if flatpak override --user --show "$APP" | tr ';=' '\n\n' | grep -qxF -- "$FS"; then
+      echo unchanged
+    else
+      flatpak override --user --filesystem="$FS" "$APP"
+      echo changed
+    fi
+  args:
+    executable: /bin/bash
+  environment:
+    APP: "{{ item.0.app }}"
+    FS: "{{ item.1 }}"
+  loop: "{{ flatpak_apps | subelements('filesystems') }}"
+  loop_control:
+    label: "{{ item.0.app }}: {{ item.1 }}"
+  register: flatpak_override_result
+  changed_when: flatpak_override_result.stdout | trim == "changed"

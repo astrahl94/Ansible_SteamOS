@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+# Stays "active" while the console runs; ExecStop fires on shutdown/reboot,
+# before the network and the NAS mounts go away (units stop in reverse start order).
+[Unit]
+Description=Sync PS2/PS3 saves with the NAS on shutdown
+After=network-online.target remote-fs.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User={{ savegames_user }}
+ExecStart=/bin/true
+ExecStop={{ savegames_sync_script }} {{ savegames_shutdown_dirs | join(' ') }}
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

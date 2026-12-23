@@ -1,0 +1,11 @@
+---
+# Filesystem paths each flatpak app is allowed to access (read/write).
+# Applied as per-user overrides (~/.local/share/flatpak/overrides), so they live in
+# /home and survive SteamOS updates, with no need to touch the read-only root.
+flatpak_apps:
+  - app: net.pcsx2.PCSX2
+    filesystems:
+      - /home/deck/roms/ps2
+  - app: net.rpcs3.RPCS3
+    filesystems:
+      - /home/deck/roms/ps3
