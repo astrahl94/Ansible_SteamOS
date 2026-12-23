@@ -1,4 +1,4 @@
-# steam-os
+# SteamOS
 
 Ansible configuration for my SteamOS-based consoles (Steam Deck and AMD BC-250), set up for PlayStation emulation.
 
