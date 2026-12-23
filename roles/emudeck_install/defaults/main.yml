@@ -1,0 +1,22 @@
+---
+# EmuDeck is distributed as an AppImage on GitHub. The official EmuDeck.sh only
+# downloads it (with a zenity progress bar, which fails over SSH) and launches it,
+# so the role downloads it directly and needs no display.
+emudeck_release_api_url: https://api.github.com/repos/EmuDeck/emudeck-electron/releases/latest
+emudeck_user: deck
+emudeck_home: "/home/{{ emudeck_user }}"
+emudeck_appimage: "{{ emudeck_home }}/Applications/EmuDeck.AppImage"
+# Re-download the AppImage even if it already exists (e.g. to update it).
+emudeck_force: false
+
+# EmuDeck is only really installed once its setup wizard has run on the console
+# (it creates this folder, not to be confused with ~/Emulation/saves, which the
+# savegames sync creates; change the path if you install to an SD card). Until then the role launches the wizard.
+emudeck_settings_file: "{{ emudeck_home }}/Emulation/roms"
+
+# Launch the (graphical) setup wizard on the console's screen. It needs the deck
+# Desktop Mode session running; the display variables (DISPLAY, WAYLAND_DISPLAY,
+# XAUTHORITY...) are taken from that session's plasmashell process.
+emudeck_launch: true
+# Output of the wizard process, to debug it if it hangs or crashes.
+emudeck_launch_log: "{{ emudeck_home }}/.local/share/emudeck-installer/launch.log"

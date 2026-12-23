@@ -1,0 +1,108 @@
+---
+# Everything lives under /home, so it survives SteamOS updates and the
+# root filesystem stays read-only (no readonly_mode needed).
+- name: check whether EmuDeck is already installed
+  ansible.builtin.stat:
+    path: "{{ emudeck_appimage }}"
+  register: emudeck_installed
+
+- name: download EmuDeck
+  when: emudeck_force or not emudeck_installed.stat.exists
+  block:
+    - name: query the latest EmuDeck release
+      ansible.builtin.uri:
+        url: "{{ emudeck_release_api_url }}"
+        return_content: true
+      register: emudeck_release
+
+    - name: pick the AppImage for this architecture
+      ansible.builtin.set_fact:
+        emudeck_download_url: >-
+          {{ emudeck_release.json.assets
+             | map(attribute='browser_download_url')
+             | select('search', '\.AppImage$')
+             | select('search', 'arm64') if ansible_facts.architecture in ['aarch64', 'arm64']
+             else
+             emudeck_release.json.assets
+             | map(attribute='browser_download_url')
+             | select('search', '\.AppImage$')
+             | reject('search', 'arm64') }}
+
+    - name: fail if no AppImage was found in the release
+      ansible.builtin.assert:
+        that: emudeck_download_url | length > 0
+        fail_msg: "No EmuDeck AppImage found in {{ emudeck_release_api_url }}"
+
+    - name: create the Applications directory
+      ansible.builtin.file:
+        path: "{{ emudeck_appimage | dirname }}"
+        state: directory
+        owner: "{{ emudeck_user }}"
+        group: "{{ emudeck_user }}"
+        mode: "0755"
+
+    - name: download the EmuDeck AppImage
+      ansible.builtin.get_url:
+        url: "{{ emudeck_download_url | first }}"
+        dest: "{{ emudeck_appimage }}"
+        owner: "{{ emudeck_user }}"
+        group: "{{ emudeck_user }}"
+        mode: "0755"
+        force: true
+
+- name: check whether the EmuDeck setup wizard has finished
+  ansible.builtin.stat:
+    path: "{{ emudeck_settings_file }}"
+  register: emudeck_configured
+
+- name: launch the EmuDeck setup wizard on the console
+  when: emudeck_launch and not emudeck_configured.stat.exists
+  block:
+    - name: look for the Desktop Mode session
+      ansible.builtin.command: pgrep -u {{ emudeck_user }} -x plasmashell
+      register: emudeck_plasmashell
+      changed_when: false
+      failed_when: false
+
+    - name: fail if the console is not in Desktop Mode
+      ansible.builtin.fail:
+        msg: >-
+          The EmuDeck wizard is graphical and needs the Desktop Mode session of
+          {{ emudeck_user }} (plasmashell is not running). Switch the console to
+          Desktop Mode and run the playbook again.
+      when: emudeck_plasmashell.rc != 0
+
+    # Take the display variables from the running session; XAUTHORITY has a
+    # random name (/run/user/1000/xauth_XXXXXX), so it can't be hardcoded.
+    # It is started as a transient *user service* (not a child of the SSH session):
+    # logind kills everything in the SSH session's scope when Ansible disconnects,
+    # which would kill the wizard a minute later, mid-use.
+    - name: open the EmuDeck wizard
+      ansible.builtin.shell: |
+        set -eu
+        pid=$(pgrep -u "$USER" -x plasmashell | head -1)
+        export $(tr '\0' '\n' < "/proc/$pid/environ" | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS)=')
+        if systemctl --user is-active --quiet emudeck-wizard.service; then
+          echo already-running
+          exit 0
+        fi
+        mkdir -p "$(dirname "$LOGFILE")"
+        systemd-run --user --quiet --collect --unit=emudeck-wizard \
+          --setenv=DISPLAY="$DISPLAY" --setenv=WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+          --setenv=XAUTHORITY="$XAUTHORITY" \
+          -p StandardOutput="append:$LOGFILE" -p StandardError="append:$LOGFILE" \
+          "$APPIMAGE"
+        echo started
+      args:
+        executable: /bin/bash
+      environment:
+        APPIMAGE: "{{ emudeck_appimage }}"
+        LOGFILE: "{{ emudeck_launch_log }}"
+      register: emudeck_wizard
+      changed_when: emudeck_wizard.stdout | trim == "started"
+
+    - name: tell the user to finish the wizard
+      ansible.builtin.debug:
+        msg: >-
+          The EmuDeck wizard is open on {{ inventory_hostname }}'s screen. Finish it
+          there (output in {{ emudeck_launch_log }}); the role does nothing else until {{ emudeck_settings_file }} exists.

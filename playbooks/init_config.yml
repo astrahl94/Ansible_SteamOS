@@ -16,6 +16,12 @@
         - name: Configure bluetooth adapter
           ansible.builtin.include_role:
             name: bluetooth_config
+        - name: Install EmuDeck
+          ansible.builtin.include_role:
+            name: emudeck_install
+        - name: Link EmuDeck folders to the NAS
+          ansible.builtin.include_role:
+            name: emudeck_links
         - name: Configure flatpak permissions
           ansible.builtin.include_role:
             name: flatpak_permissions

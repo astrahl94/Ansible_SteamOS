@@ -25,6 +25,8 @@ roles/
   readonly_mode/         Queries, enables and disables SteamOS read-only mode
   mounts_config/         Mounts the NAS CIFS shares (fstab)
   bluetooth_config/      Installs the Realtek bluetooth adapter firmware (reboots only when it changes)
+  emudeck_install/       Downloads the EmuDeck AppImage
+  emudeck_links/         Symlinks the EmuDeck roms and bios folders to the NAS
   flatpak_permissions/   Lets the emulator flatpaks access the PS2/PS3 game paths
   savegames_config/      Syncs saves and emulator files with the NAS
 ```
@@ -42,13 +44,24 @@ roles/
   | `Media3/PS3` | `/home/deck/roms/ps3` |
 
   It uses CIFS with vault-encrypted credentials, stored in `/home/deck/.nas-credentials`. The `nofail` and `x-systemd.automount` options keep the console from hanging at boot when the NAS is off.
-- **bluetooth_config**: installs the firmware for the Realtek RTL8761CU USB bluetooth adapter (`0b05:1bef`) and enables `bluetooth.service`. It does nothing if the adapter isn't plugged in, only downloads the firmware if it's missing, and reboots the console only when it has just installed it. The firmware lives under `/usr`, which SteamOS replaces on updates, so after an update re-run the playbook (it will reboot once again).
+- **bluetooth_config**: installs the firmware for the Realtek RTL8761CU USB bluetooth adapter (`0b05:1bef`) and enables `bluetooth.service`. It does nothing if the adapter isn't plugged in, only downloads the firmware if it's missing, and reboots the console only when it has just installed it. The firmware lives under `/usr`, which SteamOS replaces on updates, so both files are listed in `/etc/atomic-update.conf.d/bluetooth.conf` to make SteamOS keep them. If an update ever drops them anyway, re-run the playbook: it downloads them again and reboots once.
+- **emudeck_install**: downloads the latest EmuDeck AppImage from GitHub to `~/Applications/EmuDeck.AppImage` (skipped if it already exists; force it with `-e emudeck_force=true`) and opens its setup wizard on the console's screen until `~/Emulation/roms` exists, i.e. until you have finished the wizard once. It doesn't use the official `EmuDeck.sh`, because that one shows a zenity progress bar and fails over SSH. The console must be in Desktop Mode: the role takes `DISPLAY`/`WAYLAND_DISPLAY`/`XAUTHORITY` from the running Plasma session and fails with a clear message if there isn't one. Disable the launch with `-e emudeck_launch=false`. Everything lives under `/home`, so it survives SteamOS updates and doesn't touch read-only mode.
+- **emudeck_links**: makes EmuDeck read games and bios from the NAS shares through symlinks. It waits until `~/Emulation/roms` exists (i.e. the EmuDeck wizard has finished). The lists live in `roles/emudeck_links/defaults/main.yml`:
+
+  | EmuDeck | NAS |
+  |---|---|
+  | `~/Emulation/roms/ps2` | `~/roms/ps2/games` |
+  | `~/Emulation/roms/ps3` | `~/roms/ps3/games` |
+  | `~/Emulation/roms/psx` | `~/roms/psx` |
+  | `~/Emulation/bios/*` (one link per file) | `~/roms/ps2/bios/*` |
+
+  The folders EmuDeck creates are kept as `<name>.emudeck-orig` instead of being deleted. The bios are linked file by file because EmuDeck keeps the bios of every emulator together in `~/Emulation/bios`. Add more systems by extending the two lists.
 - **flatpak_permissions**: grants each emulator flatpak access to its game folder (PCSX2 → `/home/deck/roms/ps2`, RPCS3 → `/home/deck/roms/ps3`) using per-user `flatpak override`s. They are stored in `~/.local/share/flatpak/overrides`, so they survive SteamOS updates and the role doesn't need to touch the read-only root.
 - **savegames_config**: keeps the following folders in sync with the NAS. In each one the newest file always wins.
 
   | Emulator | What | NAS |
   |---|---|---|
-  | PCSX2 | memory cards | `Media3/PS2/memorycards` |
+  | PCSX2 (EmuDeck) | memory cards: `~/Emulation/saves/pcsx2/saves` | `Media3/PS2/memorycards` |
   | PCSX2 | bios | `Media3/PS2/bios` |
   | RPCS3 | save data | `Media3/PS3/savedata` |
   | RPCS3 | updates, DLC and PSN content | `Media3/PS3/rpcs3/game` |

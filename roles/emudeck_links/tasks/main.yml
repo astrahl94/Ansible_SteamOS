@@ -1,0 +1,65 @@
+---
+# Everything lives under /home, so no readonly_mode handling is needed.
+- name: check that EmuDeck has been set up
+  ansible.builtin.stat:
+    path: "{{ emudeck_links_base }}/roms"
+  register: emudeck_links_base_stat
+
+- name: skip the symlinks until the EmuDeck wizard has finished
+  ansible.builtin.debug:
+    msg: "{{ emudeck_links_base }}/roms doesn't exist yet: finish the EmuDeck wizard and run the playbook again."
+  when: not emudeck_links_base_stat.stat.exists
+
+- name: link EmuDeck folders to the NAS
+  when: emudeck_links_base_stat.stat.exists
+  block:
+    - name: look at the current EmuDeck folders
+      ansible.builtin.stat:
+        path: "{{ item.dest }}"
+        follow: false
+      loop: "{{ emudeck_dir_links }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      register: emudeck_dir_stat
+
+    - name: keep a copy of the real folders EmuDeck created
+      ansible.builtin.command: mv "{{ item.item.dest }}" "{{ item.item.dest }}.emudeck-orig"
+      args:
+        creates: "{{ item.item.dest }}.emudeck-orig"
+      loop: "{{ emudeck_dir_stat.results }}"
+      loop_control:
+        label: "{{ item.item.dest }}"
+      when: item.stat.exists and item.stat.isdir
+
+    - name: symlink the folders
+      ansible.builtin.file:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        state: link
+        owner: "{{ emudeck_links_user }}"
+        group: "{{ emudeck_links_user }}"
+      loop: "{{ emudeck_dir_links }}"
+      loop_control:
+        label: "{{ item.dest }} -> {{ item.src }}"
+
+    # find goes through the automount, so it also mounts the share.
+    - name: list the NAS folders whose files get linked one by one
+      ansible.builtin.find:
+        paths: "{{ item.src }}"
+        file_type: any
+        hidden: false
+      loop: "{{ emudeck_content_links }}"
+      loop_control:
+        label: "{{ item.src }}"
+      register: emudeck_content_found
+
+    - name: symlink each file
+      ansible.builtin.file:
+        src: "{{ item.1.path }}"
+        dest: "{{ item.0.item.dest }}/{{ item.1.path | basename }}"
+        state: link
+        owner: "{{ emudeck_links_user }}"
+        group: "{{ emudeck_links_user }}"
+      loop: "{{ emudeck_content_found.results | subelements('files') }}"
+      loop_control:
+        label: "{{ item.0.item.dest }}/{{ item.1.path | basename }}"

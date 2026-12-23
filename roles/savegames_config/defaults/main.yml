@@ -6,12 +6,16 @@ savegames_interval: 10min
 # NAS paths live on the Media3/PS2 share mounted by mounts_config.
 pcsx2_local_base: /home/deck/.var/app/net.pcsx2.PCSX2/config/PCSX2
 pcsx2_nas_base: /home/deck/roms/ps2
+# PCSX2 as installed by EmuDeck (AppImage): its memory cards live in the EmuDeck saves folder.
+pcsx2_emudeck_memcards: /home/deck/Emulation/saves/pcsx2/saves
 rpcs3_local_base: /home/deck/.var/app/net.rpcs3.RPCS3/config/rpcs3
 rpcs3_nas_base: /home/deck/roms/ps3
 # `mount` is the NAS mountpoint that must be mounted for that entry to be synced
 # `exclude` (optional) is a list of rsync exclude patterns
 savegames_sync_dirs:
-  - { name: memcards, mount: "{{ pcsx2_nas_base }}", local: "{{ pcsx2_local_base }}/memcards", nas: "{{ pcsx2_nas_base }}/memorycards" }
+  # The name is the "seeded" marker: renaming it makes the first sync take the NAS files
+  # (blank cards created by a fresh EmuDeck/PCSX2 would otherwise look "newer").
+  - { name: emudeck-memcards, mount: "{{ pcsx2_nas_base }}", local: "{{ pcsx2_emudeck_memcards }}", nas: "{{ pcsx2_nas_base }}/memorycards" }
   - { name: bios, mount: "{{ pcsx2_nas_base }}", local: "{{ pcsx2_local_base }}/bios", nas: "{{ pcsx2_nas_base }}/bios" }
   - { name: ps3-savedata, mount: "{{ rpcs3_nas_base }}", local: "{{ rpcs3_local_base }}/dev_hdd0/home/00000001/savedata", nas: "{{ rpcs3_nas_base }}/savedata" }
   # Installed game data: updates, DLC and PSN content (dev_hdd0/game) plus their licenses (exdata)
@@ -24,7 +28,7 @@ savegames_sync_dirs:
 
 # Entries (by name) synced when the console shuts down
 savegames_shutdown_dirs:
-  - memcards
+  - emudeck-memcards
   - ps3-savedata
 
 # Replaced/overwritten files are kept for this many days

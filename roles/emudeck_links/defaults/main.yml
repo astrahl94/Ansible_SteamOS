@@ -1,0 +1,18 @@
+---
+emudeck_links_user: deck
+# Folder created by the EmuDeck wizard. The role does nothing until it exists.
+emudeck_links_base: /home/deck/Emulation
+
+# EmuDeck folder -> NAS folder. The EmuDeck folder becomes a symlink to the NAS one.
+# A real folder already there (the placeholder EmuDeck creates) is renamed to
+# "<name>.emudeck-orig" instead of being deleted.
+emudeck_dir_links:
+  - { dest: "{{ emudeck_links_base }}/roms/ps2", src: /home/deck/roms/ps2/games }
+  - { dest: "{{ emudeck_links_base }}/roms/ps3", src: /home/deck/roms/ps3/games }
+  - { dest: "{{ emudeck_links_base }}/roms/psx", src: /home/deck/roms/psx }
+
+# NAS folder -> EmuDeck folder. Every file in the NAS folder gets its own symlink
+# inside the EmuDeck folder. EmuDeck keeps the bios of all its emulators together
+# in a single folder, so it can't be replaced as a whole.
+emudeck_content_links:
+  - { dest: "{{ emudeck_links_base }}/bios", src: /home/deck/roms/ps2/bios }
